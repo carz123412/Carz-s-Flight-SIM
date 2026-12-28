@@ -127,7 +127,7 @@ const clouds=v.scene.primitives.add(new C.CloudCollection());let cc=null;
 const WX={clear:[0,0,0,0],few:[60,0,.5,1],over:[260,.2,1,.75],rain:[240,.3,2,.55],storm:[300,.4,6,.35],fog:[0,.6,.3,1]};
 function setWx(){setTime();const w=WX[$('wx').value];$('haze').style.background=`rgba(170,180,190,${w[1]})`;$('rain').style.display=/rain|storm/.test($('wx').value)?'block':'none';if(s)makeClouds()}
 function makeClouds(){const w=WX[$('wx').value];clouds.removeAll();cc={lat:s.lat,lon:s.lon};
-for(let j=0;j<w[0];j++){const n=(Math.random()-.5)*30000,e=(Math.random()-.5)*30000,sc=900+Math.random()*1800;
+for(let j=0;j<w[0]*[.15,.35,1][+$('ql').value];j++){const n=(Math.random()-.5)*30000,e=(Math.random()-.5)*30000,sc=900+Math.random()*1800;
 clouds.add({position:C.Cartesian3.fromRadians(s.lon+e/6371000/Math.cos(s.lat),s.lat+n/6371000,s.gr+900+Math.random()*500),scale:new C.Cartesian2(sc,sc*.45),maximumSize:new C.Cartesian3(30,14,18),slice:.36,brightness:w[3]*(.2+.8*day)})}}
 const info=['Gentle trainer','Twin airliner','Heavy jumbo','Fast, agile, afterburner'];
 [...$('pl').options].forEach((o,k)=>{const b=document.createElement('button');b.innerHTML=o.text+'<small>'+info[k]+'</small>';b.className=k?'':'on';
@@ -175,7 +175,7 @@ body.show=ext;if(!ext)return;const pos=C.Cartesian3.fromRadians(s.lon,s.lat,s.h)
 body.modelMatrix=C.Transforms.headingPitchRollToFixedFrame(pos,new C.HeadingPitchRoll(h,s.gm,s.bk));
 const L=SIZE[k][0],back=C.Transforms.headingPitchRollToFixedFrame(pos,new C.HeadingPitchRoll(h,s.gm*.6,0));
 v.camera.setView({destination:C.Matrix4.multiplyByPoint(back,new C.Cartesian3(-L*2.6,0,L*.75),new C.Cartesian3()),orientation:{heading:s.hd,pitch:s.gm*.6-.25,roll:0}})}
-function quality(){const q=+$('ql').value,d=devicePixelRatio;v.resolutionScale=[1/d,Math.min(1,2/d),1][q];v.scene.msaaSamples=q?4:1;v.scene.globe.maximumScreenSpaceError=[3,1.4,1][q];try{localStorage.ql=q}catch(e){}}
+function quality(){const q=+$('ql').value,d=devicePixelRatio;v.resolutionScale=[1/d,Math.min(1,2/d),1][q];v.scene.msaaSamples=q>1?4:1;v.scene.globe.tileCacheSize=[25,60,100][q];v.scene.postProcessStages.fxaa.enabled=q>0;v.scene.globe.maximumScreenSpaceError=[3,1.4,1][q];try{localStorage.ql=q}catch(e){}}
 try{if(localStorage.ql)$('ql').value=localStorage.ql}catch(e){}$('ql').onchange=quality;quality();
 let town=null,at=null,busy=false,wait=0;
 function drop(){if(town)v.scene.primitives.remove(town);town=null;at=null}
@@ -190,10 +190,14 @@ list.push(new C.GeometryInstance({geometry:new C.PolygonGeometry({polygonHierarc
 drop();at=[la,lo];if(list.length&&$('bd').checked){town=v.scene.primitives.add(new C.Primitive({geometryInstances:list,appearance:new C.PerInstanceColorAppearance({translucent:false,closed:true})}));v.creditDisplay.addStaticCredit(osm)}}catch(e){wait=Date.now()+30000;$('near').textContent='Buildings unavailable, will retry'}busy=false}
 const osm=new C.Credit('Buildings © OpenStreetMap contributors',true);
 $('tod').oninput=setTime;$('wx').onchange=setWx;setTime();
+function report(m){let e=$('err');if(!e){e=document.createElement('div');e.id='err';e.style.cssText='position:fixed;left:8px;right:8px;top:35%;z-index:20;background:#fff;color:#900;padding:12px;border-radius:8px';document.body.append(e)}e.textContent='Game stopped: '+m+' (screenshot this)'}
+onerror=m=>report(m);v.scene.renderError.addEventListener((x,e)=>report(String(e)));
+v.scene.canvas.addEventListener('webglcontextlost',()=>report('graphics ran out of memory'));
 let last=performance.now(),n=0,t=0;
 v.scene.preRender.addEventListener(()=>{const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;if(!s||!$('menu').hidden)return;t+=dt;
-if(++n%5==0){const c=new C.Cartographic(s.lon,s.lat),h=g3d?v.scene.sampleHeight(c):terr?v.scene.globe.getHeight(c):0;if(h!==undefined)s.gr=h}
+if(++n%5==0){const c=new C.Cartographic(s.lon,s.lat),h=g3d?v.scene.sampleHeight(c):terr?v.scene.globe.getHeight(c):0;if(h!==undefined)s.gr=s.g?h:s.gr+Math.max(-40,Math.min(40,h-s.gr))}
 step(s,{x:sx,y:sy,rud:rr-rl,thr:$('thr').value/100,brake,flap,adv},dt);
+s.age=(s.age||0)+dt;if(s.age<8)s.msg='';
 if(s.msg){$('msg').textContent='Crashed. Tap Fly to try again.';$('menu').hidden=false;s=null;return}
 if(Math.hypot(s.lat-cc.lat,(s.lon-cc.lon)*Math.cos(s.lat))*6371000>9000)makeClouds();
 const tb=s.g?0:WX[$('wx').value][2]*.003,j=Math.sin(t*7.3)*Math.sin(t*3.1)*tb;
