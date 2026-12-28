@@ -1,0 +1,58 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Pocket Flight Sim</title>
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Cesium.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+<style>
+html,body,#c{margin:0;height:100%;overflow:hidden;background:#000;font:14px system-ui;color:#fff;touch-action:none}
+#c{position:fixed;inset:0}.p{position:fixed;background:#141a22d9;border-radius:12px;padding:8px}
+#menu{inset:8px 8px auto;z-index:5}input,select,button{font:inherit;padding:8px;margin:3px;border-radius:8px;border:0}
+#hud{left:50%;transform:translateX(-50%);bottom:8px;text-align:center;white-space:nowrap}
+#stick{left:14px;bottom:70px;width:130px;height:130px;border-radius:50%;padding:0}
+#knob{position:absolute;left:45px;top:45px;width:40px;height:40px;border-radius:50%;background:#7fd1ff}
+#thr{position:fixed;right:14px;bottom:70px;height:170px;width:40px;writing-mode:vertical-lr;direction:rtl}
+#frame{position:fixed;inset:0;pointer-events:none;border:solid #1b1f26;border-width:14px 10px 56px;border-radius:40px 40px 0 0}
+#mb{position:fixed;right:8px;top:8px;z-index:6}
+</style></head><body><div id="c"></div><div id="frame"></div>
+<div id="menu" class="p"><select id="pl"><option value="63,25">Cessna 172</option><option value="250,70">Airbus A320</option><option value="290,80">Boeing 747</option></select>
+<input id="q" placeholder="Airport: EGLL, LHR or name" value="EGLL"><button id="go">Fly</button><br>
+<input id="k" placeholder="Google Maps API key (optional, 3D)"><div id="msg">Loading airports…</div></div>
+<button id="mb">Menu</button><div id="stick" class="p"><div id="knob"></div></div>
+<input id="thr" type="range" max="100" value="60"><div id="hud" class="p"></div>
+<script>
+const C=Cesium,$=id=>document.getElementById(id);
+const v=new C.Viewer('c',{baseLayer:new C.ImageryLayer(new C.UrlTemplateImageryProvider({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:18,credit:'Imagery © Esri, Maxar, Earthstar Geographics'})),
+animation:false,timeline:false,geocoder:false,baseLayerPicker:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,shadows:false});
+v.scene.screenSpaceCameraController.enableInputs=false;v.scene.highDynamicRange=false;v.scene.globe.enableLighting=false;
+v.resolutionScale=.8;
+let air=[],s=null,g3d=null,sx=0,sy=0;
+function parse(line){return (line.match(/("([^"]|"")*"|[^,]*)(,|$)/g)||[]).map(x=>x.replace(/,$/,'').replace(/^"|"$/g,''))}
+fetch('https://davidmegginson.github.io/ourairports-data/airports.csv').then(r=>r.text()).then(t=>{
+for(const l of t.split('\n').slice(1)){const a=parse(l);if(/large|medium|small/.test(a[2]))air.push({id:a[1],name:a[3],lat:+a[4],lon:+a[5],el:(+a[6]||0)*.3048,iata:a[13]||'',big:a[2]})}
+$('msg').textContent=air.length+' airports ready'}).catch(()=>$('msg').textContent='Airport download failed. Check your connection.');
+$('go').onclick=async()=>{const q=$('q').value.trim().toLowerCase();if(!q)return;
+const a=air.find(a=>a.id.toLowerCase()==q||a.iata.toLowerCase()==q)||air.find(a=>a.big=='large_airport'&&a.name.toLowerCase().includes(q))||air.find(a=>a.name.toLowerCase().includes(q));
+if(!a){$('msg').textContent='No airport found for that';return}
+const key=$('k').value.trim();
+if(key&&!g3d){try{g3d=await C.Cesium3DTileset.fromUrl('https://tile.googleapis.com/v1/3dtiles/root.json?key='+encodeURIComponent(key),{showCreditsOnScreen:true,maximumScreenSpaceError:24});v.scene.primitives.add(g3d);v.scene.globe.show=false}catch(e){$('msg').textContent='Google key rejected';return}}
+const [max,stall]=$('pl').value.split(',').map(Number);
+s={lat:C.Math.toRadians(a.lat),lon:C.Math.toRadians(a.lon),h:(g3d?a.el+600:600),gr:g3d?a.el+50:0,spd:max*.6,hd:0,pi:0,ro:0,max,stall,name:a.name};
+v.clock.shouldAnimate=false;v.clock.currentTime=C.JulianDate.fromDate(new Date(Date.UTC(2026,5,21,12)-a.lon*240000));
+$('menu').hidden=true};
+$('mb').onclick=()=>$('menu').hidden=!$('menu').hidden;
+const st=$('stick'),kn=$('knob');
+function move(e){const r=st.getBoundingClientRect();sx=Math.max(-1,Math.min(1,(e.clientX-r.left-65)/55));sy=Math.max(-1,Math.min(1,(e.clientY-r.top-65)/55));kn.style.transform=`translate(${sx*45}px,${sy*45}px)`}
+st.onpointerdown=e=>{st.setPointerCapture(e.pointerId);move(e)};st.onpointermove=e=>{if(e.buttons)move(e)};
+st.onpointerup=st.onpointercancel=()=>{sx=sy=0;kn.style.transform=''};
+let last=performance.now(),n=0;
+v.scene.preRender.addEventListener(()=>{const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;if(!s)return;
+s.spd+=($('thr').value/100*s.max-s.spd-s.pi*s.max*.5)*dt*.15;s.spd=Math.max(0,s.spd);
+s.ro+=(sx*.9-s.ro)*dt*2;s.pi+=(sy*.35-s.pi)*dt*2;
+const ground=s.h<=s.gr+3;
+s.hd+=(ground?sx*.3:9.81*Math.tan(s.ro)/Math.max(s.spd,s.stall))*dt;
+s.h+=(s.spd*Math.sin(s.pi)-Math.max(0,s.stall-s.spd)*.6)*dt;
+const d=s.spd*Math.cos(s.pi)*dt/6371000;s.lat+=d*Math.cos(s.hd);s.lon+=d*Math.sin(s.hd)/Math.cos(s.lat);
+if(g3d&&++n%20==0){const h=v.scene.sampleHeight(new C.Cartographic(s.lon,s.lat));if(h!==undefined)s.gr=h}
+if(s.h<s.gr+3){s.h=s.gr+3;if(s.pi<0)s.pi=0}
+v.camera.setView({destination:C.Cartesian3.fromRadians(s.lon,s.lat,s.h),orientation:{heading:s.hd,pitch:s.pi-.08,roll:s.ro}});
+$('hud').textContent=`${Math.round(s.spd*1.944)} kt  |  ${Math.round((s.h-s.gr)*3.281)} ft  |  ${Math.round((C.Math.toDegrees(s.hd)%360+360)%360)}°${s.spd<s.stall&&!ground?'  STALL':''}`});
+</script></body></html>
