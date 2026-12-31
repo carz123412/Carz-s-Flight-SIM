@@ -50,6 +50,7 @@ h4{margin:10px 0 4px;color:#9aa0aa;font-weight:500;letter-spacing:.08em}#side se
 #radar{top:8px!important;right:8px!important}#near{top:8px!important;left:50%!important;transform:translateX(-50%);white-space:nowrap}
 #stick{bottom:56px!important}#thr{bottom:56px!important;height:min(170px,38vh)!important;accent-color:#eb9c45}#dials{width:min(190px,36vh)!important;height:min(190px,36vh)!important;left:50%!important;transform:translateX(-50%);bottom:54px!important}
 </style><style id="layout">
+.wrk #pit,.wrk #frame,.wrk #hzn,.wrk #dials{display:none!important}
 #wm{position:fixed;inset:0;z-index:30;background:#1c2432;display:flex;flex-direction:column}#wm[hidden]{display:none}#wm button{background:#ffffff22;color:#fff;border-radius:14px}#wm button[hidden]{display:none}
 #wt{display:flex;align-items:center;gap:4px;padding:4px}#wt b{flex:1;text-align:center;font-size:14px}#wc{flex:1;min-height:0;width:100%;touch-action:none}#wl{display:flex;gap:4px;overflow-x:auto;white-space:nowrap;padding:4px;touch-action:pan-x;flex:none}#wl button{flex:none}
 #gb{width:100%;margin:0 0 6px;background:#eb9c45;color:#fff;border-radius:14px;font-weight:700}
@@ -78,7 +79,7 @@ h4{margin:10px 0 4px;color:#9aa0aa;font-weight:500;letter-spacing:.08em}#side se
 <h4>WEATHER</h4><select id="wx"><option value="clear">Clear</option><option value="few" selected>Scattered cloud</option><option value="over">Overcast</option><option value="rain">Rain</option><option value="storm">Storm</option><option value="fog">Fog</option></select>
 <h4>OPTIONS</h4><select id="start"><option value="gnd">On the runway</option><option value="air">On approach</option></select><select id="ql"><option value="0">Low quality</option><option value="1" selected>Medium quality</option><option value="2">High quality</option></select><label><input id="bd" type="checkbox"> 3D buildings</label><input id="k" placeholder="Google Maps API key (optional)"><div id="msg">Loading airports…</div>
 <button id="go">FLY ›</button></div></div>
-<button id="mb">☰</button><div id="btns"><button id="rl">◀</button><button id="rr">▶</button><button id="fl">Flaps</button><button id="br">Brake</button><button id="adv">Stunt</button><button id="vw">Cockpit</button></div><div id="stick" class="p"><div id="knob"></div></div>
+<button id="mb">☰</button><div id="btns"><button id="rl">◀</button><button id="rr">▶</button><button id="fl">Flaps</button><button id="br">Brake</button><button id="adv">Stunt</button><button id="snd">🔊</button><button id="vw">Cockpit</button></div><div id="stick" class="p"><div id="knob"></div></div>
 <input id="thr" type="range" max="100" value="60"><div id="hzn"><i></i></div><div id="hud" class="p"><div><b id="h0">0</b>knots</div><div><b id="h1">0</b>feet</div><div><b id="h2">0</b>ft/min</div><div><b id="h3">0</b>heading</div></div><div id="warn">STALL</div>
 <script>
 const C=Cesium,$=id=>document.getElementById(id);
@@ -91,7 +92,7 @@ function parse(line){return (line.match(/("([^"]|"")*"|[^,]*)(,|$)/g)||[]).map(x
 fetch('https://davidmegginson.github.io/ourairports-data/airports.csv').then(r=>r.text()).then(t=>{
 for(const l of t.split('\n').slice(1)){const a=parse(l);if(/large|medium|small/.test(a[2]))air.push({id:a[1],name:a[3],city:a[10]||'',ct:a[7],cc:a[8],lat:+a[4],lon:+a[5],el:(+a[6]||0)*.3048,iata:a[13]||'',big:a[2]})}
 $('msg').textContent=air.length+' airports ready',setTimeout(()=>pick($('q').value),1500)}).catch(()=>$('msg').textContent='Airport download failed. Check your connection.');
-const rw={};fetch('https://davidmegginson.github.io/ourairports-data/runways.csv').then(r=>r.text()).then(t=>{for(const l of t.split('\n').slice(1)){const a=parse(l);if(a[7]=='1'||!a[9]||!a[10]||!a[15]||!a[16])continue;(rw[a[2]]=rw[a[2]]||[]).push([+a[9],+a[10],+a[15],+a[16],+a[3]||0,a[8],a[14]])}});
+const rw={};fetch('https://davidmegginson.github.io/ourairports-data/runways.csv').then(r=>r.text()).then(t=>{for(const l of t.split('\n').slice(1)){const a=parse(l);if(a[7]=='1'||!a[9]||!a[10]||!a[15]||!a[16])continue;(rw[a[2]]=rw[a[2]]||[]).push([+a[9],+a[10],+a[15],+a[16],+a[3]||0,a[8],a[14],+a[4]||0])}});
 const POP=['EGLL','EGLC','KSFO','KJFK','LOWI','LFPG','OMDB','RJTT'],find=c=>air.find(a=>a.id==c);
 function list(items){$('res').replaceChildren(...items.map(a=>{const b=document.createElement('button'),c=document.createElement('b');c.textContent=a.id;b.append(c,a.name+(a.city?' · '+a.city:''));b.onclick=()=>pick(a.id);return b}))}
 function search(){const q=$('q').value.trim().toLowerCase();if(!q)return list(POP.map(find).filter(Boolean));
@@ -338,6 +339,67 @@ if(day<.6){const pc=group.add(new C.PointPrimitiveCollection());for(const w of l
 for(let j=0;j<3;j++){const p=g[Math.random()*g.length|0];pc.add({position:C.Cartesian3.fromDegrees(p.lon,p.lat,base+hh*(.2+Math.random()*.8)),pixelSize:3,color:C.Color.fromCssColorString(Math.random()<.8?'#ffd27a':'#cfe6ff')})}}}
 await new Promise(f=>setTimeout(f,250))}}catch(e){wait=Date.now()+30000;$('near').textContent='Buildings unavailable, will retry'}busy=false}
 const osm=new C.Credit('Buildings © OpenStreetMap contributors',true);
+let apId=null,apG=[],apB=null,apRun=0;
+const SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abfgcd'},BOX={a:[16,18,-3,3],g:[8,10,-3,3],d:[0,2,-3,3],f:[9,18,-3,-1],b:[9,18,1,3],e:[0,9,-3,-1],c:[0,9,1,3]};
+function clearAirport(){apG.forEach(p=>v.scene.groundPrimitives.remove(p));if(apB)v.scene.primitives.remove(apB);apG=[];apB=null;apId=null;apRun++}
+const paintOn=(list,pts,col)=>list.push(new C.GeometryInstance({geometry:new C.PolygonGeometry({polygonHierarchy:new C.PolygonHierarchy(C.Cartesian3.fromDegreesArray(pts))}),attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(col))}}));
+function lay(list){if(list.length)apG.push(v.scene.groundPrimitives.add(new C.GroundPrimitive({geometryInstances:list,appearance:new C.PerInstanceColorAppearance({flat:true,translucent:false})})))}
+function runways(a){const tar=[],paint=[];for(const r of rw[a.id]||[]){const k=111200,c=Math.cos(r[0]/57.29578),dx=(r[3]-r[1])*k*c,dy=(r[2]-r[0])*k,len=Math.hypot(dx,dy),w=Math.max(18,(r[7]||150)*.3048);if(len<200)continue;const ux=dx/len,uy=dy/len;
+const at=(s,t)=>[r[1]+(ux*s+uy*t)/(k*c),r[0]+(uy*s-ux*t)/k],rect=(l,s0,s1,t0,t1,col)=>paintOn(l,[...at(s0,t0),...at(s1,t0),...at(s1,t1),...at(s0,t1)],col),W='#e9e9e4';
+rect(tar,-30,len+30,-w/2-4,w/2+4,'#55585c');rect(tar,0,len,-w/2,w/2,'#33363a');
+for(const t of[-w/2+1.5,w/2-2.4])rect(paint,0,len,t,t+.9,W);
+for(let s=120;s<len-150;s+=60)rect(paint,s,s+32,-.45,.45,W);
+for(const end of[0,1]){const e=(l,s0,s1,t0,t1,col)=>end?rect(l,len-s1,len-s0,-t1,-t0,col):rect(l,s0,s1,t0,t1,col);
+const n=Math.max(2,Math.min(6,w/8|0));for(let j=0;j<n;j++)for(const side of[-1,1]){const t=side*(2+j*(w/2-5)/n);e(paint,8,38,Math.min(t,t+side*1.8),Math.max(t,t+side*1.8),W)}
+const num=String(r[5+end]||'').match(/\d+/);if(num){const d=num[0].padStart(2,'0');[...d].forEach((ch,j)=>{for(const g of SEG[ch]){const[s0,s1,t0,t1]=BOX[g],o=j?5:-5;e(paint,48+s0,48+s1,t0+o,t1+o,W)}})}
+if(len>1200)for(const side of[-1,1]){const t=side*w*.2;e(paint,300,345,t-3,t+3,W);for(const s of[150,450])for(const q of[0,3])e(paint,s,s+22,t+q*side-1,t+q*side+1,W)}}}
+lay(tar);lay(paint)}
+async function detail(a){clearAirport();apId=a.id;const run=apRun;let els=[];
+try{const q=`[out:json][timeout:20];(way[aeroway~"^(taxiway|apron|terminal|hangar)$"](around:2500,${a.lat},${a.lon});way[building~"^(terminal|hangar)$"](around:2500,${a.lat},${a.lon});node["man_made"="tower"]["tower:type"="aircraft_control"](around:3000,${a.lat},${a.lon}););out geom 600;`;
+const r=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q));if(r.ok)els=(await r.json()).elements}catch(e){}
+if(run!==apRun)return;
+const apron=[],taxi=[],line=[],solid=[];const base=()=>(terr&&s?s.gr:0);
+const block=(geometry,col)=>solid.push(new C.GeometryInstance({geometry,attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(col))}}));
+for(const w of els){const tg=w.tags||{},g=w.geometry;if(!g){if(w.lat){const h=base();for(const[r,z0,z1,col]of[[4,0,38,'#c9ccd1'],[8,38,46,'#1d3a52'],[9,46,48,'#c9ccd1']])block(new C.PolygonGeometry({polygonHierarchy:new C.PolygonHierarchy(C.Cartesian3.fromDegreesArray([...Array(8).keys()].flatMap(j=>[w.lon+r*Math.cos(j*.785)/111200/Math.cos(w.lat/57.3),w.lat+r*Math.sin(j*.785)/111200]))),height:h+z0,extrudedHeight:h+z1,vertexFormat:C.PerInstanceColorAppearance.VERTEX_FORMAT}),col)}continue}
+const pts=g.flatMap(p=>[p.lon,p.lat]),closed=g.length>3&&g[0].lat==g[g.length-1].lat&&g[0].lon==g[g.length-1].lon;
+if(tg.aeroway=='taxiway'&&!closed){for(const[l,wd,col]of[[taxi,20,'#45484d'],[line,.6,'#f2c230']])l.push(new C.GeometryInstance({geometry:new C.CorridorGeometry({positions:C.Cartesian3.fromDegreesArray(pts),width:wd}),attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(col))}}))}
+else if(closed&&tg.aeroway=='apron')paintOn(apron,pts.slice(0,-2),'#6d7075');
+else if(closed){const c=C.Cartographic.fromDegrees(g[0].lon,g[0].lat),h=(terr&&v.scene.globe.getHeight(c))||base(),ht=parseFloat(tg.height)||(tg.aeroway=='hangar'||tg.building=='hangar'?14:18);
+block(new C.PolygonGeometry({polygonHierarchy:new C.PolygonHierarchy(C.Cartesian3.fromDegreesArray(pts.slice(0,-2))),height:h,extrudedHeight:h+ht,vertexFormat:C.PerInstanceColorAppearance.VERTEX_FORMAT}),day<.6?'#7a6a45':ht<16?'#8e99a6':'#cfd4da')}}
+lay(apron);lay(taxi);lay(line);runways(a);
+if(solid.length)apB=v.scene.primitives.add(new C.Primitive({geometryInstances:solid,appearance:new C.PerInstanceColorAppearance({translucent:false,closed:true})}));
+if(els.length)v.creditDisplay.addStaticCredit(osm)}
+function airportTick(){if(g3d||!s)return;const a=near[0];if(a&&km(a)[2]<7&&s.h-s.gr<1500){if(apId!==a.id&&rw[a.id])detail(a)}}
+let wk=null,wet=false,wetAt=0;const wtiles={};
+function isWater(lat,lon){const z=14,n=2**z,fx=(lon/6.283185+.5)*n,fy=(.5-Math.asinh(Math.tan(lat))/6.283185)*n,x=fx|0,y=fy|0,k=x+'/'+y;let t=wtiles[k];
+if(!t){t=wtiles[k]={};const i=new Image();i.crossOrigin='anonymous';i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.drawImage(i,0,0);try{t.d=g.getImageData(0,0,256,256).data}catch(e){}};i.src=`https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/${z}/${y}/${x}`}
+if(!t.d)return false;const p=((fy%1*256|0)*256+(fx%1*256|0))*4,r=t.d[p],g=t.d[p+1],b=t.d[p+2];return b>200&&b-r>30&&b>=g}
+function waterCheck(){if(!s.g)s.air=true;if(s.h-s.gr>150||performance.now()<wetAt){return}wetAt=performance.now()+250;wet=isWater(s.lat,s.lon);if(wet&&s.g&&s.air)s.msg='CRASH'}
+const puff=(c)=>{const e=document.createElement('canvas');e.width=e.height=64;const g=e.getContext('2d'),r=g.createRadialGradient(32,32,2,32,32,31);r.addColorStop(0,c+'ff');r.addColorStop(1,c+'00');g.fillStyle=r;g.fillRect(0,0,64,64);return e};
+const PUFF={fire:puff('#ffb428'),smoke:puff('#2b2b2e'),spray:puff('#f4fbff'),dirt:puff('#6b543a')};
+let bits=null;
+function endWreck(){if(!wk)return;clearTimeout(wk.timer);v.scene.primitives.remove(bits);bits=null;wk=null;document.body.classList.remove('wrk')}
+function startWreck(o){endWreck();const water=wet,hard=Math.hypot(Math.min(0,o.V*Math.sin(o.gm))*5,o.V*.5),L=o.P.L;
+bits=v.scene.primitives.add(new C.BillboardCollection());
+wk={o,water,L,t:0,p:[],V:Math.min(o.V,water?30:80),x:0,y:0,roll:o.bk,boom:!water&&hard>55,frame:C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromRadians(o.lon,o.lat,o.gr))};
+const big=Math.max(2,L*.18);
+const add=(type,n,speed,up,size,life,g,grow)=>{for(let j=0;j<n;j++){const a=Math.random()*6.283,r=Math.random()*speed,P={x:Math.cos(a)*r*.3,y:Math.sin(a)*r*.3,z:1,vx:Math.cos(a)*r+Math.sin(o.hd)*wk.V*.3,vy:Math.sin(a)*r+Math.cos(o.hd)*wk.V*.3,vz:Math.random()*up,life:life*(.5+Math.random()),age:0,size:size*(.5+Math.random()),g,grow,type};
+P.b=bits.add({image:PUFF[type],sizeInMeters:true,position:C.Cartesian3.fromRadians(o.lon,o.lat,o.gr+1)});wk.p.push(P)}};
+if(water){add('spray',110,14,28,big*.6,2.2,9.8,.6);add('spray',40,22,3,big,4,0,1.5)}
+else{add('dirt',40,18,16,big*.6,2,9.8,.5);if(wk.boom){add('fire',60,16,18,big,1.6,-2,.8);add('smoke',50,7,12,big*1.3,7,-2.5,1.6)}else add('smoke',20,4,6,big,5,-1.5,1)}
+document.body.classList.add('wrk');wk.timer=setTimeout(()=>{if(body)body.show=false;endWreck();$('menu').hidden=false},8500)}
+function wreckStep(dt){if(!wk)return;const w=wk,o=w.o;w.t+=dt;
+w.V=Math.max(0,w.V-(w.water?22:18)*dt);w.x+=Math.sin(o.hd)*w.V*dt;w.y+=Math.cos(o.hd)*w.V*dt;
+if(w.water){w.roll+=(.25-w.roll)*dt}else w.roll+=w.V*.05*dt*(o.bk<0?-1:1);
+const sink=w.water?Math.max(0,w.t-2.5)*w.L*.035:0,pitch=w.water?-Math.min(.6,Math.max(0,w.t-1.5)*.12):-.12*Math.min(1,w.V/20),bob=w.water?Math.sin(w.t*3)*.4:0;
+const pos=C.Matrix4.multiplyByPoint(w.frame,new C.Cartesian3(w.x,w.y,1.5+bob-sink),new C.Cartesian3());
+if(body){body.show=!(w.boom&&w.t>.25);body.modelMatrix=C.Transforms.headingPitchRollToFixedFrame(pos,new C.HeadingPitchRoll(o.hd-Math.PI/2,pitch,w.roll));if(gear)gear.show=false}
+for(const p of w.p){p.age+=dt;if(p.age>p.life){p.b.show=false;continue}p.vz-=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vx*=1-dt*.8;p.vy*=1-dt*.8;if(p.g<0)p.vz*=1-dt*.6;if(p.z<.5){p.z=.5;p.vz=0}
+p.b.position=C.Matrix4.multiplyByPoint(w.frame,new C.Cartesian3(p.x,p.y,p.z),new C.Cartesian3());const sz=p.size*(1+p.grow*p.age);p.b.width=p.b.height=sz;p.b.color=new C.Color(1,1,1,Math.max(0,1-p.age/p.life))}
+const a=o.hd+2.4+w.t*.12,d=Math.max(25,w.L*3),cx=w.x+Math.sin(a)*d,cy=w.y+Math.cos(a)*d,cz=Math.max(8,d*.35),shake=w.boom?Math.max(0,1-w.t)*.03:0;
+v.camera.setView({destination:C.Matrix4.multiplyByPoint(w.frame,new C.Cartesian3(cx,cy,cz),new C.Cartesian3()),orientation:{heading:a+Math.PI,pitch:-Math.atan2(cz-2,d)+(Math.random()-.5)*shake,roll:0}})}
+let wlast=performance.now();v.scene.preRender.addEventListener(()=>{const now=performance.now(),dt=Math.min(.05,(now-wlast)/1000);wlast=now;wreckStep(dt)});
+$('go').addEventListener('click',endWreck);
 $('ps').oninput=()=>[...$('cards').children].forEach(c=>c.hidden=!c.textContent.toLowerCase().includes($('ps').value.toLowerCase()));
 $('tod').oninput=()=>{setTime();drop();wait=0;if(s)makeClouds()};$('wx').onchange=setWx;setTime();
 function report(m){let e=$('err');if(!e){e=document.createElement('div');e.id='err';e.style.cssText='position:fixed;left:8px;right:8px;top:35%;z-index:20;background:#fff;color:#900;padding:12px;border-radius:8px';document.body.append(e)}e.textContent='Game stopped: '+m+' (screenshot this)'}
@@ -347,15 +409,74 @@ let last=performance.now(),n=0,t=0;
 v.scene.preRender.addEventListener(()=>{const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;if(!s||!$('menu').hidden)return;t+=dt;
 if(++n%5==0){const c=new C.Cartographic(s.lon,s.lat),h=g3d?v.scene.sampleHeight(c):terr?v.scene.globe.getHeight(c):0;if(h!==undefined)s.gr=s.g?h:s.gr+Math.max(-40,Math.min(40,h-s.gr))}
 step(s,{x:sx,y:sy,rud:rr-rl,thr:$('thr').value/100,brake,flap,adv},dt);
-s.age=(s.age||0)+dt;if(s.age<8)s.msg='';
-if(s.msg){$('warn').className='';document.body.classList.remove('ab');$('msg').textContent='Crashed. Tap Fly to try again.';$('menu').hidden=false;s=null;return}
+waterCheck();s.age=(s.age||0)+dt;if(s.age<8)s.msg='';
+if(s.msg){$('warn').className='';document.body.classList.remove('ab');$('msg').textContent=wet?'Crashed into water. Tap Fly to try again.':'Crashed. Tap Fly to try again.';startWreck(s);s=null;return}
 if(Math.hypot(s.lat-cc.lat,(s.lon-cc.lon)*Math.cos(s.lat))*6371000>9000)makeClouds();
 const tb=s.g?0:WX[$('wx').value][2]*.003,j=Math.sin(t*7.3)*Math.sin(t*3.1)*tb;
 if(!s.g)s.bk+=j*dt*8;
-if(t>scan){scan=t+3;refresh();buildings()}if(++fc%6==0)radar();if(!ext&&fc%2==0)dials();
+if(t>scan){scan=t+3;refresh();buildings();airportTick()}if(++fc%6==0)radar();if(!ext&&fc%2==0)dials();
 if(!s.g){const w=({few:4,over:6,rain:9,storm:18})[$('wx').value]||0;s.lon+=w*dt/6371000/Math.cos(s.lat)}
 draw3d(j);if(!ext)v.camera.setView({destination:C.Cartesian3.fromRadians(s.lon,s.lat,s.h),orientation:{heading:s.hd,pitch:s.gm+(s.g?0:s.cl*.05)-.05+j,roll:s.bk}});
 [s.V*1.944,(s.h-s.gr)*3.281,s.V*Math.sin(s.gm)*196.85,(C.Math.toDegrees(s.hd)%360+360)%360].forEach((x,k)=>$('h'+k).textContent=Math.round(x));
 $('warn').className=s.stall?'on':'';$('hzn').style.transform=`translateY(${s.gm*180}px) rotate(${-s.bk}rad)`;
 document.body.classList.toggle('ab',!!s.P.ab&&$('thr').value>90)});
-</script></body></html>
+</script><script>
+(()=>{let A,M,n={},muted=false,prevAlt=0,flapWas,t=0;
+const btn=$('snd'),flaps=()=>$('fl').className=='on';
+function noise(){const b=A.createBuffer(1,A.sampleRate*3,A.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=(l+.04*(Math.random()*2-1))/1.02;d[i]=l*2.5+(Math.random()*2-1)*.25}return b}
+function voice(src,type,f,q,out){const fl=A.createBiquadFilter(),g=A.createGain();fl.type=type;fl.frequency.value=f;fl.Q.value=q;g.gain.value=0;src.connect(fl).connect(g).connect(out||M);src.start();return{src,f:fl.frequency,g:g.gain}}
+function loop(){const s=A.createBufferSource();s.buffer=n.buf;s.loop=true;return s}
+function osc(type){const o=A.createOscillator();o.type=type;return o}
+function start(){if(A){A.resume();return}const X=window.AudioContext||window.webkitAudioContext;if(!X)return;A=new X();
+const comp=A.createDynamicsCompressor();comp.connect(A.destination);M=A.createGain();const cabin=A.createBiquadFilter();cabin.type='lowpass';n.cabin=cabin.frequency;M.connect(cabin).connect(comp);n.buf=noise();
+n.p1=voice(osc('sawtooth'),'lowpass',500,2);n.p2=voice(osc('square'),'lowpass',300,1);n.blade=voice(loop(),'bandpass',180,1.2);
+n.roar=voice(loop(),'lowpass',600,.7);n.whine=voice(osc('sine'),'highpass',200,.5);n.fan=voice(loop(),'bandpass',1800,4);n.burn=voice(loop(),'lowpass',160,3);
+n.wind=voice(loop(),'bandpass',700,.6);n.roll=voice(loop(),'lowpass',110,5);n.rain=voice(loop(),'highpass',2500,.5);
+n.e1=voice(osc('sine'),'lowpass',1400,.7);n.e2=voice(osc('sine'),'lowpass',1400,.7);n.pr=voice(osc('sine'),'lowpass',900,.7);
+n.tw=voice(osc('sine'),'highpass',800,.5);n.f1=voice(osc('sine'),'lowpass',9000,.5);n.f2=voice(osc('sine'),'lowpass',9000,.5);n.saw=voice(osc('sawtooth'),'bandpass',700,.8);n.crack=voice(loop(),'highpass',900,.5);
+setInterval(tick,60)}
+// cylinders, idle rpm, max rpm, blades, prop gear ratio
+function piston(P){const N=P.name;if(/Spit|Mustang/.test(N))return[12,650,3000,4,.48];if(N=='Lancaster')return[12,650,2850,3,.42];if(/DC-3/.test(N))return[14,600,2700,3,.56];if(/SR22|Bonanza|Extra/.test(N))return[6,700,2700,3,1];if(/Cub/.test(N))return[4,650,2500,2,1];return[4,700,2700,2,1]}
+function wave(o,fn){const N=72,re=new Float32Array(N),im=new Float32Array(N);for(let h=1;h<N;h++){const a=fn(h),p=Math.random()*6.28;re[h]=a*Math.cos(p);im[h]=a*Math.sin(p)}o.setPeriodicWave(A.createPeriodicWave(re,im))}
+const set=(p,v,k=.12)=>p.setTargetAtTime(v,A.currentTime,k);
+function beep(f,d,vol,type='square'){const o=osc(type),g=A.createGain();o.frequency.value=f;g.gain.setValueAtTime(vol,A.currentTime);g.gain.exponentialRampToValueAtTime(.001,A.currentTime+d);o.connect(g).connect(M);o.start();o.stop(A.currentTime+d)}
+function boom(f,d,vol){const x=loop(),fl=A.createBiquadFilter(),g=A.createGain();fl.frequency.value=f;g.gain.setValueAtTime(vol,A.currentTime);g.gain.exponentialRampToValueAtTime(.001,A.currentTime+d);x.connect(fl).connect(g).connect(M);x.start();x.stop(A.currentTime+d)}
+function say(w){if(!muted&&window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(w))}}
+function tick(){t++;const on=!muted&&s&&$('menu').hidden&&!document.hidden;set(M.gain,on?.8:0,.05);
+if($('msg').textContent.startsWith('Crashed')&&!n.crashed){n.crashed=true;set(M.gain,.9,.01);if($('msg').textContent.includes('water')){boom(3500,2.2,1.6);boom(250,1,1.5)}else{boom(900,1.6,2);boom(120,2.5,2)}}
+if(!on)return;n.crashed=false;
+const P=s.P,prop=P.sh==0,thr=s.th??$('thr').value/100,kt=s.V*1.944,agl=(s.h-s.gr)*3.281,outside=document.body.classList.contains('ext');
+set(n.cabin,outside?12000:P.sh==3?2600:prop?3500:1500,.3);
+const big=Math.min(1,P.m/200000),turbo=prop&&/Caravan|Otter|King|PC-12|Hercules|ATR|Dash/.test(P.name),pis=prop&&!turbo,many=/4|H2|2/.test(P.f);
+const[cyl,lo,hi,blades,gear]=piston(P),rpm=lo+(hi-lo)*Math.min(1,thr*.95+s.V/P.fade*.15);
+if(n.plane!==P){n.plane=P;wave(n.e1.src,h=>(h%cyl==0?1:h%(cyl/2)==0?.45:.14*Math.random())/(1+h/cyl*.7));wave(n.e2.src,h=>(h%cyl==0?1:.12*Math.random())/(1+h/cyl*.7));wave(n.pr.src,h=>h<9?1/h**1.3:0)}
+const bpf=turbo?(/Hercules/.test(P.name)?68:/ATR|Dash/.test(P.name)?102:95)*(.75+thr*.25):rpm*gear/60*blades;
+if(pis){set(n.e1.src.frequency,rpm/120,.06);set(n.e2.src.frequency,rpm/120*(many?1.008:1.001),.06)}
+set(n.e1.g,pis?.2+thr*.3:0);set(n.e2.g,pis?(many?.18:.07)+thr*.15:0);
+if(prop)set(n.pr.src.frequency,bpf,.1);set(n.pr.g,prop?(turbo?.25:.05)+thr*thr*.3:0);
+set(n.blade.g,prop?.06+thr*.35+s.V*.001:0);set(n.blade.f,Math.max(120,bpf*4));
+if(turbo)set(n.tw.src.frequency,2100+thr*900,.5);set(n.tw.g,turbo?.03+thr*.025:0);
+const n1=.22+thr*.78,shaft=(P.sh==3?180:P.m<20000?165:85-big*35)*n1,fan=shaft*(P.sh==3?28:P.m<20000?24:22);
+if(!prop){set(n.f1.src.frequency,fan,.3);set(n.f2.src.frequency,fan*1.006,.3);set(n.saw.src.frequency,shaft,.3);set(n.saw.f,shaft*9,.3)}
+set(n.f1.g,prop?0:.045*(1-thr*.5));set(n.f2.g,prop?0:.035*(1-thr*.5));set(n.saw.g,!prop&&P.sh!=3&&thr>.72?(thr-.72)*(outside?1.3:.6):0);
+set(n.roar.g,prop?0:.1+thr*thr*(P.sh==3?1.1:.7));set(n.roar.f,(P.sh==3?600:380-big*180)+thr*(P.sh==3?1600:650));
+set(n.whine.src.frequency,(P.sh==3?1700:1100-big*500)*(.5+thr*1.1),.5);set(n.whine.g,prop?0:.02+thr*.015);set(n.fan.f,fan,.3);set(n.fan.g,prop?0:.04+thr*.08);
+set(n.crack.g,P.sh==3&&thr>.85?Math.random()**3*(P.ab&&thr>.9?1.2:.4):0,.01);set(n.p1.g,0);set(n.p2.g,0);
+set(n.burn.g,P.ab&&thr>.9?1.4:0);
+set(n.wind.g,Math.min(.55,(kt/420)**2+(flaps()?.05:0)));set(n.wind.f,300+kt*2.2);
+set(n.roll.g,s.g?Math.min(1.2,s.V/35):0,.05);
+const wx=$('wx').value;set(n.rain.g,wx=='rain'?.18:wx=='storm'?.35:0);
+if(wx=='storm'&&Math.random()<.004)boom(220,3,1.3);
+if(s.g&&s.V>8&&t%Math.max(2,30/s.V*3|0)==0)boom(90,.08,.5);
+if(n.wasG===false&&s.g){boom(500,.5,1.2);beep(1400,.25,.12,'sawtooth')}n.wasG=s.g;
+if(flaps()!==flapWas){if(flapWas!==undefined){beep(230,1.1,.07,'sawtooth');boom(1200,1,.12)}flapWas=flaps()}
+if(s.stall&&t%6==0)beep(prop?520:1000,.25,.2);
+const vs=s.V*Math.sin(s.gm)*196.85;
+if(!s.g&&P.sh&&P.sh!=3&&vs<-100)for(const h of[1000,500,100,50,40,30,20,10])if(prevAlt>h&&agl<=h)say(String(h));
+if(!s.g&&agl<1500&&vs<-3000&&t%30==0)say('Pull up');
+prevAlt=agl}
+$('go').addEventListener('click',start);
+btn.onclick=()=>{muted=!muted;btn.textContent=muted?'🔇':'🔊';start()};
+})();
+</script>
+</body></html>
