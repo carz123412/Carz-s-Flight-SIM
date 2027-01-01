@@ -500,7 +500,7 @@ if(desk&&!low){v.resolutionScale=q==2?Math.max(1,1.35/d):1;v.scene.msaaSamples=4
 const on=!!(gfx.terrain&&tp);if(on!==terr){v.terrainProvider=on?tp:new C.EllipsoidTerrainProvider();terr=on}document.body.classList.toggle('lite',low);clearAirport();drop();scan=0}
 const gx=document.createElement('div');gx.id='gfx';gx.innerHTML='<h2>Graphics options</h2><p>Pick what suits your phone. You can change this later.</p><div id="gp"><button><b>Smooth</b><small>Budget phones. Flat ground, no extras. Up to 120 FPS.</small></button><button><b>Balanced</b><small>Hills, clouds and airport detail.</small></button><button><b>Best looking</b><small>Everything on. Needs a fast phone.</small></button></div>'+[['terrain','3D hills'],['clouds','Clouds'],['detail','Detailed airports'],['shine','Shiny runways'],['bd','3D buildings']].map(([k,n])=>`<label>${n}<input type="checkbox" id="g_${k}"></label>`).join('')+'<button id="gok">Continue ›</button>';document.body.append(gx);
 function show(q){[...$('gp').children].forEach((b,k)=>b.className=k==q?'on':'')}
-function choose(q,o){$('ql').value=q;show(q);for(const k in o)$('g_'+k).checked=!!o[k]}
+function choose(q,o){$('ql').value=q;show(q);for(const k of['terrain','clouds','detail','shine','bd'])if(k in o)$('g_'+k).checked=!!o[k]}
 [...$('gp').children].forEach((b,k)=>b.onclick=()=>choose(k,PRE[k]));
 const fr=document.createElement('div');fr.innerHTML='<label>Frame rate<select id="fps"><option value="auto">Auto</option><option value="30">30 FPS</option><option value="60">60 FPS</option><option value="90">90 FPS</option><option value="120">120 FPS</option><option value="max">Screen maximum</option></select></label><label>Show FPS counter<input type="checkbox" id="fpsc"></label>';gx.insertBefore(fr,$('gok'));
 try{$('fps').value=localStorage.fps||'auto';$('fpsc').checked=localStorage.fpsc=='1'}catch(e){}
@@ -815,4 +815,4 @@ addEventListener('keydown',e=>{if(e.code=='Escape'&&!menu.hidden&&s&&!/INPUT/.te
 $('go').addEventListener('click',()=>{const from=performance.now();setTimeout(()=>{if(!s||!$('menu').hidden)return;
 if(!(window.beat>from)){fail('flight did not start',window.beat?'the flight loop stopped':'the flight loop never ran');safe('camera',()=>v.camera.setView({destination:C.Cartesian3.fromRadians(s.lon,s.lat,s.h+30),orientation:{heading:s.hd,pitch:-.1,roll:0}}));v.useDefaultRenderLoop=true}},3000)});
 </script>
-<div style="position:fixed;right:4px;top:0;z-index:25;font:9px system-ui;color:#fff8;pointer-events:none">v24</div></body></html>
+<div style="position:fixed;right:4px;top:0;z-index:25;font:9px system-ui;color:#fff8;pointer-events:none">v25</div></body></html>
