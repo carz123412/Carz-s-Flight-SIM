@@ -92,7 +92,7 @@ h4{margin:10px 0 4px;color:#9aa0aa;font-weight:500;letter-spacing:.08em}#side se
 <input id="thr" type="range" max="100" value="60"><div id="hzn"><i></i></div><div id="hud" class="p"><div><b id="h0">0</b>knots</div><div><b id="h1">0</b>feet</div><div><b id="h2">0</b>ft/min</div><div><b id="h3">0</b>heading</div></div><div id="warn">STALL</div>
 <script>
 const C=Cesium,$=id=>document.getElementById(id);
-const v=new C.Viewer('c',{baseLayer:new C.ImageryLayer(new C.UrlTemplateImageryProvider({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:18,credit:'Imagery © Esri, Maxar, Earthstar Geographics'})),
+const v=new C.Viewer('c',{scene3DOnly:true,baseLayer:new C.ImageryLayer(new C.UrlTemplateImageryProvider({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:18,credit:'Imagery © Esri, Maxar, Earthstar Geographics'})),
 animation:false,timeline:false,geocoder:false,baseLayerPicker:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,shadows:false});
 v.scene.screenSpaceCameraController.enableInputs=false;
 {const ev=v.scene.preRender,add=ev.addEventListener.bind(ev);let n=0;ev.addEventListener=f=>{const id=++n;return add((a,b)=>{try{f(a,b)}catch(e){fail('frame '+id,e)}})}}v.scene.highDynamicRange=false;v.scene.globe.enableLighting=false;
@@ -344,7 +344,7 @@ const tri=pts=>mesh(pts.flat(),[...Array(pts.length).keys()]);
 const quad=(a,b,c,d,col,al)=>inst(tri([a,b,c,a,c,d]),col,al);
 function box(x,y,z,dx,dy,dz,top,face,side){const a=x-dx/2,b=x+dx/2,l=y+dy/2,r=y-dy/2,u=z+dz/2,d=z-dz/2;
 return[quad([a,l,u],[a,r,u],[b,r,u],[b,l,u],top),quad([a,l,d],[a,r,d],[a,r,u],[a,l,u],face),quad([a,l,d],[a,l,u],[b,l,u],[b,l,d],side),quad([a,r,d],[a,r,u],[b,r,u],[b,r,d],side)]}
-function disc(x,y,z,r,col,from=0,to=6.2832,r0=0,al=1){const p=[],N=28;for(let j=0;j<N;j++){const a=from+(to-from)*j/N,b=from+(to-from)*(j+1)/N,P=(q,t)=>[x,y-Math.sin(t)*q,z+Math.cos(t)*q];p.push(P(r0,a),P(r,a),P(r,b),P(r0,a),P(r,b),P(r0,b))}return inst(tri(p),col,al)}
+function disc(x,y,z,r,col,from=0,to=6.2832,r0=0,al=1){const p=[],N=28;for(let j=0;j<N;j++){const a=from+(to-from)*j/N,b=from+(to-from)*(j+1)/N,P=(q,t)=>[x,y-Math.sin(t)*q,z+Math.cos(t)*q];p.push(P(r0,a),P(r,a),P(r,b));if(r0)p.push(P(r0,a),P(r,b),P(r0,b))}return inst(tri(p),col,al)}
 function clearFx(){fx.forEach(f=>v.scene.primitives.remove(f.p));fx=[]}
 function makeFx(P){clearFx();const R=P.R;
 for(const[x,y,z,r]of P.props){const blades=[],n=P.sh==0&&/Hercules|ATR|Dash|PC-12|Mustang|King/.test(P.name)?4:/DC-3|Spit|Lanc|SR22|Extra|Caravan|Otter|Bonanza/.test(P.name)?3:2;
@@ -815,4 +815,4 @@ addEventListener('keydown',e=>{if(e.code=='Escape'&&!menu.hidden&&s&&!/INPUT/.te
 $('go').addEventListener('click',()=>{const from=performance.now();setTimeout(()=>{if(!s||!$('menu').hidden)return;
 if(!(window.beat>from)){fail('flight did not start',window.beat?'the flight loop stopped':'the flight loop never ran');safe('camera',()=>v.camera.setView({destination:C.Cartesian3.fromRadians(s.lon,s.lat,s.h+30),orientation:{heading:s.hd,pitch:-.1,roll:0}}));v.useDefaultRenderLoop=true}},3000)});
 </script>
-<div style="position:fixed;right:4px;top:0;z-index:25;font:9px system-ui;color:#fff8;pointer-events:none">v25</div></body></html>
+<div style="position:fixed;right:4px;top:0;z-index:25;font:9px system-ui;color:#fff8;pointer-events:none">v26</div></body></html>
