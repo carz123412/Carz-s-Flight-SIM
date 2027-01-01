@@ -1,5 +1,12 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Carz’s Flight SIM</title>
+<script>
+window.fail=(where,e)=>{window.fails=window.fails||{};if(fails[where])return;fails[where]=String(e&&e.message||e).slice(0,220);
+let b=document.getElementById('bug');if(!b){b=document.createElement('div');b.id='bug';b.style.cssText='position:fixed;left:10px;right:10px;top:30%;z-index:99;background:#fff;color:#900;padding:12px;border-radius:10px;font:13px system-ui';b.onclick=()=>b.remove();document.documentElement.append(b)}
+const p=document.createElement('p');p.textContent=where+': '+fails[where];b.append(p)};
+window.safe=(where,f)=>{try{f()}catch(e){fail(where,e)}};
+addEventListener('error',e=>e.message&&fail('script line '+e.lineno,e.message));addEventListener('unhandledrejection',e=>console.warn(e.reason));
+</script>
 <script src="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Cesium.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
 <style>
@@ -87,7 +94,8 @@ h4{margin:10px 0 4px;color:#9aa0aa;font-weight:500;letter-spacing:.08em}#side se
 const C=Cesium,$=id=>document.getElementById(id);
 const v=new C.Viewer('c',{baseLayer:new C.ImageryLayer(new C.UrlTemplateImageryProvider({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:18,credit:'Imagery © Esri, Maxar, Earthstar Geographics'})),
 animation:false,timeline:false,geocoder:false,baseLayerPicker:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,shadows:false});
-v.scene.screenSpaceCameraController.enableInputs=false;v.scene.highDynamicRange=false;v.scene.globe.enableLighting=false;
+v.scene.screenSpaceCameraController.enableInputs=false;
+{const ev=v.scene.preRender,add=ev.addEventListener.bind(ev);let n=0;ev.addEventListener=f=>{const id=++n;return add((a,b)=>{try{f(a,b)}catch(e){fail('frame '+id,e)}})}}v.scene.highDynamicRange=false;v.scene.globe.enableLighting=false;
 v.useBrowserRecommendedResolution=false;v.resolutionScale=Math.min(1,2/devicePixelRatio);v.scene.msaaSamples=4;v.scene.postProcessStages.fxaa.enabled=true;v.scene.globe.maximumScreenSpaceError=1.4;
 let air=[],s=null,g3d=null,sx=0,sy=0;
 function parse(line){return (line.match(/("([^"]|"")*"|[^,]*)(,|$)/g)||[]).map(x=>x.replace(/,$/,'').replace(/^"|"$/g,''))}
@@ -516,7 +524,7 @@ function report(m){let e=$('err');if(!e){e=document.createElement('div');e.id='e
 onerror=m=>report(m);v.scene.renderError.addEventListener((x,e)=>report(String(e)));
 v.scene.canvas.addEventListener('webglcontextlost',()=>report('graphics ran out of memory'));
 let last=performance.now(),n=0,t=0;
-v.scene.preRender.addEventListener(()=>{const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;if(!s||!$('menu').hidden)return;t+=dt;
+v.scene.preRender.addEventListener(()=>{const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;if(!s||!$('menu').hidden)return;window.beat=now;t+=dt;
 if(++n%5==0){const c=new C.Cartographic(s.lon,s.lat),h=g3d?v.scene.sampleHeight(c):terr?v.scene.globe.getHeight(c):0;if(h!==undefined)s.gr=s.g?h:s.gr+Math.max(-40,Math.min(40,h-s.gr))}
 const ease=Math.min(1,dt*(sid===null?5:14));ix+=(sx-ix)*ease;iy+=(sy-iy)*ease;step(s,{x:ix,y:iy,rud:rr-rl,thr:$('thr').value/100,brake,flap,adv},dt);
 waterCheck();s.age=(s.age||0)+dt;if(s.age<8)s.msg='';
@@ -524,10 +532,10 @@ if(s.msg){$('warn').className='';document.body.classList.remove('ab');$('msg').t
 if(Math.hypot(s.lat-cc.lat,(s.lon-cc.lon)*Math.cos(s.lat))*6371000>9000)makeClouds();
 const tb=s.g?0:WX[$('wx').value][2]*.003,j=Math.sin(t*7.3)*Math.sin(t*3.1)*tb;
 if(!s.g)s.bk+=j*dt*8;
-if(t>scan){scan=t+3;refresh();buildings();airportTick()}if(++fc%6==0)radar();if(view==1&&fc%3==0)dials();
+if(t>scan){scan=t+3;safe('airports',()=>{refresh();buildings();airportTick()})}if(++fc%6==0)safe('radar',radar);if(view==1&&fc%3==0)dials();
 if(!s.g){const w=({few:4,over:6,rain:9,storm:18})[$('wx').value]||0;s.lon+=w*dt/6371000/Math.cos(s.lat)}
-draw3d(j);if(!ext)v.camera.setView({destination:C.Cartesian3.fromRadians(s.lon,s.lat,s.h),orientation:{heading:s.hd,pitch:s.gm+(s.g?0:s.cl*.05)-.05+j,roll:s.bk}});
-cockpit(s.gm+(s.g?0:s.cl*.05)-.05+j);[Math.abs(s.V)*(s.P.car?2.237:1.944),(s.h-s.gr)*3.281,s.V*Math.sin(s.gm)*196.85,(C.Math.toDegrees(s.hd)%360+360)%360].forEach((x,k)=>$('h'+k).textContent=Math.round(x));
+safe('plane model',()=>draw3d(j));if(!ext)v.camera.setView({destination:C.Cartesian3.fromRadians(s.lon,s.lat,s.h),orientation:{heading:s.hd,pitch:s.gm+(s.g?0:s.cl*.05)-.05+j,roll:s.bk}});
+safe('cockpit',()=>cockpit(s.gm+(s.g?0:s.cl*.05)-.05+j));[Math.abs(s.V)*(s.P.car?2.237:1.944),(s.h-s.gr)*3.281,s.V*Math.sin(s.gm)*196.85,(C.Math.toDegrees(s.hd)%360+360)%360].forEach((x,k)=>$('h'+k).textContent=Math.round(x));
 $('warn').className=s.stall?'on':'';$('hzn').style.transform=`translateY(${s.gm*180}px) rotate(${-s.bk}rad)`;
 document.body.classList.toggle('ab',!!s.P.ab&&$('thr').value>90)});
 </script><script>
@@ -803,4 +811,8 @@ addEventListener('keydown',e=>{if(e.code=='Escape'&&!menu.hidden&&s&&!/INPUT/.te
 @media (orientation:landscape) and (max-height:520px){#menu{padding-top:48px!important}#banner{height:48px!important}#banner svg{width:32px;height:32px}#tabs{padding-top:6px}#tabs button{padding:6px}.page{padding:8px 12px}.page:first-child{flex-direction:row}.page:first-child[hidden]{display:none}#apc{width:180px;align-self:flex-start}#left{min-height:0}
 #dock{display:flex;align-items:center;gap:10px;padding:6px 12px 9px}#sum{flex:1;min-width:0}#msg{display:none}#drow{margin:0;width:46%}#go,#resume{padding:8px!important}}
 @media (min-width:900px) and (min-height:600px){.page{padding:18px max(18px,calc(50% - 560px))}.page:first-child{flex-direction:row}.page:first-child[hidden]{display:none}#apc{width:300px;align-self:flex-start}#dock{display:flex;align-items:center;gap:20px;padding:12px max(18px,calc(50% - 560px)) 18px}#sum{flex:1;font-size:15px}#drow{margin:0;width:420px}}
-</style></body></html>
+</style><script>
+$('go').addEventListener('click',()=>{const from=performance.now();setTimeout(()=>{if(!s||!$('menu').hidden)return;
+if(!(window.beat>from)){fail('flight did not start',window.beat?'the flight loop stopped':'the flight loop never ran');safe('camera',()=>v.camera.setView({destination:C.Cartesian3.fromRadians(s.lon,s.lat,s.h+30),orientation:{heading:s.hd,pitch:-.1,roll:0}}));v.useDefaultRenderLoop=true}},3000)});
+</script>
+<div style="position:fixed;right:4px;top:0;z-index:25;font:9px system-ui;color:#fff8;pointer-events:none">v24</div></body></html>
